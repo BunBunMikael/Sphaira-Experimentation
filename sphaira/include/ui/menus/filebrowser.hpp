@@ -257,6 +257,7 @@ struct FsView final : Widget {
 
     void InstallFiles();
     void UnzipFiles(fs::FsPath folder);
+    void StartExtract(const fs::FsPath& dir_path, const std::vector<FileEntry>& targets);
     void ZipFiles(fs::FsPath zip_path);
     void UploadFiles();
 

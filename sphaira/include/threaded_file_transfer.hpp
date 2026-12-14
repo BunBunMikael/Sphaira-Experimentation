@@ -2,6 +2,7 @@
 
 #include "ui/progress_box.hpp"
 #include <functional>
+#include <string_view>
 #include <switch.h>
 
 namespace sphaira::thread {
@@ -48,6 +49,10 @@ Result TransferUnzip(ui::ProgressBox* pbox, void* zfile, fs::Fs* fs, const fs::F
 
 // same as above but for zipping files.
 Result TransferZip(ui::ProgressBox* pbox, void* zfile, fs::Fs* fs, const fs::FsPath& path, u32* crc32 = nullptr, Mode mode = Mode::SingleThreadedIfSmaller);
+
+// returns false for archive entry names containing "..", which could be used
+// to write outside of the output folder.
+bool IsSafeEntryName(std::string_view name);
 
 // passes the name inside the zip an final output path.
 using UnzipAllFilter = std::function<bool(const fs::FsPath& name, fs::FsPath& path)>;

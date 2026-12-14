@@ -714,6 +714,14 @@ enum class SphairaResult : Result {
     Nro32NeedsForwarder,
     // the title already has an exefs override (or, a game, an exefs mod).
     Nro32OverrideExists,
+
+    RarOpen,
+    RarReadHeader,
+    RarReadData,
+    RarEncrypted,
+    RarMultiVolume,
+    RarBadPath,
+    UnzBadPath,
 };
 
 #define MAKE_SPHAIRA_RESULT_ENUM(x) Result_##x =  MAKERESULT(Module_Sphaira, (Result)SphairaResult::x)
@@ -891,6 +899,13 @@ enum : Result {
     MAKE_SPHAIRA_RESULT_ENUM(YatiNczZstdOutOfMemory),
     MAKE_SPHAIRA_RESULT_ENUM(Nro32NeedsForwarder),
     MAKE_SPHAIRA_RESULT_ENUM(Nro32OverrideExists),
+    MAKE_SPHAIRA_RESULT_ENUM(RarOpen),
+    MAKE_SPHAIRA_RESULT_ENUM(RarReadHeader),
+    MAKE_SPHAIRA_RESULT_ENUM(RarReadData),
+    MAKE_SPHAIRA_RESULT_ENUM(RarEncrypted),
+    MAKE_SPHAIRA_RESULT_ENUM(RarMultiVolume),
+    MAKE_SPHAIRA_RESULT_ENUM(RarBadPath),
+    MAKE_SPHAIRA_RESULT_ENUM(UnzBadPath),
 };
 
 #undef MAKE_SPHAIRA_RESULT_ENUM

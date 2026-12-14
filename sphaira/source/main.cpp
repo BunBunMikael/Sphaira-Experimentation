@@ -1,5 +1,6 @@
 #include <switch.h>
 #include <memory>
+#include <clocale>
 #include "app.hpp"
 #include "log.hpp"
 #include "owo.hpp"
@@ -15,6 +16,12 @@ int main(int argc, char** argv) {
     if (R_FAILED(sphaira::utils::SetCurrentThreadSafeAffinity())) {
         return 1;
     }
+
+#ifdef ENABLE_RAR
+    // libarchive needs a utf8 locale to read non-english file names in rar files.
+    // set here as it is not safe to change once other threads are running.
+    std::setlocale(LC_CTYPE, "C.UTF-8");
+#endif
 
     auto app = std::make_unique<sphaira::App>(argv[0]);
     app->Push<sphaira::ui::menu::main::MainMenu>();

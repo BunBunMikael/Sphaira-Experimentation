@@ -73,6 +73,13 @@ auto GetCodeMessage(Result rc) -> const char* {
         case Result_AppFailedMusicDownload: return "SphairaError_AppFailedMusicDownload";
         case Result_CurlFailedEasyInit: return "SphairaError_CurlFailedEasyInit";
         case Result_DumpFailedNetworkUpload: return "SphairaError_DumpFailedNetworkUpload";
+        case Result_RarOpen: return "SphairaError_RarOpen";
+        case Result_RarReadHeader: return "SphairaError_RarReadHeader";
+        case Result_RarReadData: return "SphairaError_RarReadData";
+        case Result_RarEncrypted: return "SphairaError_RarEncrypted";
+        case Result_RarMultiVolume: return "SphairaError_RarMultiVolume";
+        case Result_RarBadPath: return "SphairaError_RarBadPath";
+        case Result_UnzBadPath: return "SphairaError_UnzBadPath";
         case Result_UnzOpen2_64: return "SphairaError_UnzOpen2_64";
         case Result_UnzGetGlobalInfo64: return "SphairaError_UnzGetGlobalInfo64";
         case Result_UnzLocateFile: return "SphairaError_UnzLocateFile";

@@ -3,6 +3,12 @@ cmake_minimum_required(VERSION 3.13)
 # generic options.
 option(ENABLE_NVJPG "" OFF)
 option(ENABLE_NSZ "enables exporting to nsz" ON)
+# off by default on Switch 2, which may not have libarchive available.
+if (SWITCH2)
+    option(ENABLE_RAR "enables rar extraction, requires switch-libarchive" OFF)
+else()
+    option(ENABLE_RAR "enables rar extraction, requires switch-libarchive" ON)
+endif()
 
 # lib options.
 option(ENABLE_LIBUSBHSFS "enables FAT/exFAT hdd mounting" ON)
@@ -323,6 +329,8 @@ if (ENABLE_NVJPG)
     target_link_libraries(nvjpg PRIVATE nvjpg)
     target_compile_definitions(sphaira PRIVATE ENABLE_NVJPG)
 endif()
+
+target_sources(sphaira PRIVATE source/archive_extract.cpp)
 
 if (ENABLE_NSZ)
     target_sources(sphaira PRIVATE source/utils/nsz_dumper.cpp)
@@ -790,6 +798,24 @@ add_library(libnxtc
 )
 target_include_directories(libnxtc PUBLIC ${libnxtc_SOURCE_DIR}/include ${zlib_inc})
 
+set(rar_libs)
+if (ENABLE_RAR)
+    find_library(archive_lib archive)
+    if (NOT archive_lib)
+        message(FATAL_ERROR "RAR support is enabled but libarchive is not installed, run '(dkp-)pacman -S switch-libarchive' or configure with -DENABLE_RAR=OFF")
+    endif()
+
+    set(rar_libs ${archive_lib})
+    foreach (dep lzma bz2 lz4 expat)
+        find_library(${dep}_lib ${dep})
+        if (${dep}_lib)
+            list(APPEND rar_libs ${${dep}_lib})
+        endif()
+    endforeach()
+
+    target_compile_definitions(sphaira PRIVATE ENABLE_RAR)
+endif()
+
 find_library(minizip_lib minizip REQUIRED)
 find_path(minizip_inc minizip REQUIRED)
 
@@ -811,6 +837,9 @@ set_target_properties(sphaira PROPERTIES
 )
 
 target_link_libraries(sphaira PRIVATE
+    # before zstd and zlib, which it depends on.
+    ${rar_libs}
+
     libpulsar
     minIni
     nanovg

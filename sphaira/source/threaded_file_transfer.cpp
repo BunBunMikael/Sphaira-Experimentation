@@ -671,6 +671,20 @@ Result TransferPull(ui::ProgressBox* pbox, s64 size, const ReadCallback& rfunc, 
     return TransferInternal(pbox, size, rfunc, nullptr, nullptr, sfunc, mode);
 }
 
+bool IsSafeEntryName(std::string_view name) {
+    // fatfs also treats '\\' as a separator.
+    for (;;) {
+        const auto end = name.find_first_of("/\\");
+        if (name.substr(0, end) == "..") {
+            return false;
+        }
+        if (end == name.npos) {
+            return true;
+        }
+        name.remove_prefix(end + 1);
+    }
+}
+
 Result TransferUnzip(ui::ProgressBox* pbox, void* zfile, fs::Fs* fs, const fs::FsPath& path, s64 size, u32 crc32, Mode mode) {
     Result rc;
     if (R_FAILED(rc = fs->CreateDirectoryRecursivelyWithPath(path)) && rc != FsError_PathAlreadyExists) {
@@ -757,6 +771,27 @@ Result TransferUnzipAll(ui::ProgressBox* pbox, void* zfile, fs::Fs* fs, const fs
     unz_global_info64 ginfo;
     if (UNZ_OK != unzGetGlobalInfo64(zfile, &ginfo)) {
         R_THROW(Result_UnzGetGlobalInfo64);
+    }
+
+    if (UNZ_OK != unzGoToFirstFile(zfile)) {
+        R_THROW(Result_UnzGoToFirstFile);
+    }
+
+    // check every name before writing anything, so that a bad zip extracts nothing.
+    for (s64 i = 0; i < ginfo.number_entry; i++) {
+        if (i > 0 && UNZ_OK != unzGoToNextFile(zfile)) {
+            R_THROW(Result_UnzGoToNextFile);
+        }
+
+        fs::FsPath name;
+        if (UNZ_OK != unzGetCurrentFileInfo64(zfile, 0, name, sizeof(name), 0, 0, 0, 0)) {
+            R_THROW(Result_UnzGetCurrentFileInfo64);
+        }
+
+        if (!IsSafeEntryName(name.s)) {
+            log_write("unsafe path in zip: %s\n", name.s);
+            R_THROW(Result_UnzBadPath);
+        }
     }
 
     if (UNZ_OK != unzGoToFirstFile(zfile)) {

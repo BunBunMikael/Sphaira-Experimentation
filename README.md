@@ -97,9 +97,10 @@ You will first need to install [devkitPro](https://devkitpro.org/wiki/Getting_St
 
 Next you will need to install the dependencies:
 ```sh
-sudo pacman -S switch-dev deko3d switch-cmake switch-curl switch-glm switch-zlib switch-mbedtls switch-ntfs-3g
+sudo pacman -S switch-dev deko3d switch-cmake switch-curl switch-glm switch-zlib switch-mbedtls switch-libarchive switch-ntfs-3g
 ```
 
+`switch-libarchive` is only needed for RAR extraction, configure with `-DENABLE_RAR=OFF` to build without it.
 `switch-ntfs-3g` is only needed for NTFS support on USB HDDs, configure with `-DENABLE_NTFS=OFF` to build without it.
 For EXT2/3/4 support (`-DENABLE_EXT4=ON`) you also need `switch-lwext4`.
 

@@ -30,6 +30,8 @@
 #include "location.hpp"
 #include "threaded_file_transfer.hpp"
 #include "minizip_helper.hpp"
+#include "archive_extract.hpp"
+#include "evman.hpp"
 #include "title_info.hpp"
 
 #include "yati/yati.hpp"
@@ -99,6 +101,13 @@ constexpr std::string_view COMPRESSED_EXTENSIONS[] = {
 };
 constexpr std::string_view ZIP_EXTENSIONS[] = {
     "zip",
+};
+// everything that can be extracted.
+constexpr std::string_view ARCHIVE_EXTENSIONS[] = {
+    "zip",
+#ifdef ENABLE_RAR
+    "rar",
+#endif
 };
 // supported music playback extensions.
 constexpr std::string_view MUSIC_EXTENSIONS[] = {
@@ -562,7 +571,7 @@ void FsView::Draw(NVGcontext* vg, Theme* theme) {
             } else if (IsExtension(ext, INSTALL_EXTENSIONS)) {
                 // todo: maybe replace this icon with something else?
                 icon = ThemeEntryID_ICON_NRO;
-            } else if (IsExtension(ext, ZIP_EXTENSIONS)) {
+            } else if (IsExtension(ext, ARCHIVE_EXTENSIONS)) {
                 icon = ThemeEntryID_ICON_ZIP;
             } else if (IsExtension(ext, "nro")) {
                 icon = ThemeEntryID_ICON_NRO;
@@ -872,13 +881,59 @@ void FsView::UnzipFiles(fs::FsPath dir_path) {
         dir_path = m_path;
     }
 
+    // check the sizes first so that the user can back out before anything is written.
+    const auto large_count = std::make_shared<s64>(0);
+
+    App::Push<ui::ProgressBox>(0, "Checking "_i18n, "", [this, targets, large_count](auto pbox) -> Result {
+        for (auto& e : targets) {
+            pbox->SetTitle(e.GetName());
+            R_TRY(archive_extract::CountLargeFiles(pbox, GetNewPath(e), *large_count));
+        }
+
+        R_SUCCEED();
+    }, [this, dir_path, targets, large_count](Result rc){
+        if (R_FAILED(rc)) {
+            App::PushErrorBox(rc, "Extract failed!"_i18n);
+            return;
+        }
+
+        // this is called while the progress box is being destroyed, so wait
+        // for the next frame before pushing anything else.
+        evman::push(evman::CallbackEventData{[this, dir_path, targets, large_count](){
+            if (!*large_count) {
+                StartExtract(dir_path, targets);
+                return;
+            }
+
+            const auto message = "Files over 4GB found: "_i18n + std::to_string(*large_count) + "\n" +
+                "FAT32 cannot store these as normal files. On the SD card they are saved split, which a PC shows as folders. USB drives may fail. exFAT is not affected."_i18n;
+
+            App::Push<OptionBox>(message, "Cancel"_i18n, "Extract"_i18n, 0, [this, dir_path, targets](auto op_index){
+                if (op_index && *op_index) {
+                    StartExtract(dir_path, targets);
+                }
+            });
+        }}, false);
+    });
+}
+
+void FsView::StartExtract(const fs::FsPath& dir_path, const std::vector<FileEntry>& targets) {
     App::Push<ui::ProgressBox>(0, "Extracting "_i18n, "", [this, dir_path, targets](auto pbox) -> Result {
         const auto is_hdd_fs = m_fs->Root().starts_with("ums");
 
         for (auto& e : targets) {
             pbox->SetTitle(e.GetName());
-            const auto zip_out = GetNewPath(e);
-            R_TRY(thread::TransferUnzipAll(pbox, zip_out, m_fs.get(), dir_path, nullptr, is_hdd_fs ? thread::Mode::SingleThreaded : thread::Mode::SingleThreadedIfSmaller));
+            const auto archive_path = GetNewPath(e);
+            const auto mode = is_hdd_fs ? thread::Mode::SingleThreaded : thread::Mode::SingleThreadedIfSmaller;
+
+#ifdef ENABLE_RAR
+            if (IsExtension(e.GetExtension(), "rar")) {
+                R_TRY(archive_extract::TransferUnrarAll(pbox, archive_path, m_fs.get(), dir_path, mode));
+                continue;
+            }
+#endif
+
+            R_TRY(thread::TransferUnzipAll(pbox, archive_path, m_fs.get(), dir_path, nullptr, mode));
         }
 
         R_SUCCEED();
@@ -1798,8 +1853,9 @@ void FsView::DisplayOptions() {
     }
 
     if (m_entries_current.size()) {
-        if (check_all_ext(ZIP_EXTENSIONS) && !m_fs_entry.IsReadOnly()) {
-            options->Add<SidebarEntryCallback>("Extract zip"_i18n, [this](){
+        if (check_all_ext(ARCHIVE_EXTENSIONS) && !m_fs_entry.IsReadOnly()) {
+            const auto label = check_all_ext(ZIP_EXTENSIONS) ? "Extract zip"_i18n : "Extract archive"_i18n;
+            options->Add<SidebarEntryCallback>(label, [this](){
                 auto options = std::make_unique<Sidebar>("Extract Options"_i18n, Sidebar::Side::RIGHT);
                 ON_SCOPE_EXIT(App::Push(std::move(options)));
 
