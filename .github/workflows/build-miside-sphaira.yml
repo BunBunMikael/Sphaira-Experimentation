@@ -67,16 +67,17 @@ jobs:
           #endif
 
           """
-          original_reserve = "if (size > 0x6000000)\\n        size -= 0x6000000;"
-          replacement_reserve = "if (size > HBL_HEAP_RESERVE)\\n        size -= HBL_HEAP_RESERVE;"
+          import re
+          pattern = r"if \\(size > 0x6000000\\)\\s+size -= 0x6000000;"
+          replacement = "if (size > HBL_HEAP_RESERVE)\\n        size -= HBL_HEAP_RESERVE;"
+          matches = list(re.finditer(pattern, text))
+          if len(matches) != 1:
+              raise SystemExit(f"Expected one upstream heap reserve block, found {len(matches)}")
+          text = re.sub(pattern, lambda _: replacement, text, count=1)
 
           if text.count(original_header) != 1:
               raise SystemExit("Expected HBL source header not found exactly once")
-          if text.count(original_reserve) != 1:
-              raise SystemExit("Expected upstream heap reserve block not found exactly once")
-
           text = text.replace(original_header, replacement_header, 1)
-          text = text.replace(original_reserve, replacement_reserve, 1)
           source.write_text(text)
           print("Applied configurable HBL heap reserve.")
           PY
