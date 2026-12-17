@@ -4,7 +4,7 @@ A reproducible build workspace for investigating why MiSide runs under HBMenu ti
 
 ## Build the modified Sphaira
 
-This repository contains the pinned upstream Sphaira source as a Git submodule, the experiment patches, a local build script, and a GitHub Actions workflow. The submodule pins the exact upstream revision; the build applies the local patch and compiles the complete application and embedded HBL loader.
+This repository contains the pinned upstream Sphaira source as a Git submodule, a local build script, and a GitHub Actions workflow. The build modifies only HBL's heap-reserve calculation and HBL's own CMake target definition, then compiles the complete application and embedded HBL loader.
 
 ### GitHub Actions (recommended)
 
@@ -12,7 +12,7 @@ This repository contains the pinned upstream Sphaira source as a Git submodule, 
 2. Select **Build modded Sphaira**.
 3. Choose **Run workflow** on branch `miside-forwarder-experiment`.
 4. Leave `heap_reserve_mib` at `96` for upstream-equivalent behavior, or choose a test value.
-5. Download the `sphaira-miside-experiment` artifact from the completed run.
+5. Download the `sphaira-miside-experiment-Release` artifact from the completed run.
 
 The artifact contains:
 - `sphaira.nro` — modified Sphaira homebrew menu.
@@ -30,7 +30,7 @@ Run:
 HEAP_RESERVE_MIB=96 bash scripts/build.sh
 ```
 
-The script initializes the `upstream` submodule, resets it to the pinned revision, applies the patch, and builds it. The patch modifies only the submodule's working tree; it does not change the submodule pointer or your other repositories.
+The script initializes the `upstream` submodule, resets it to the pinned revision, applies the heap-reserve change only to HBL, and builds with the upstream CMake Release preset. The configurable define is attached only to the `hbl` target; global compiler flags and the devkitPro toolchain configuration are left untouched.
 
 ## Experiment controls
 
@@ -58,4 +58,4 @@ The upstream source is included as a pinned Git submodule rather than copied int
 
 ## Investigation status
 
-The initial HBL heap-reserve patch and build infrastructure are present. The workflow has not yet been run, so no compiled artifact or successful build is claimed.
+The HBL-only heap-reserve experiment is implemented. The workflow is being validated against the pinned upstream build; an artifact is not considered ready until the complete build and upload steps succeed.
