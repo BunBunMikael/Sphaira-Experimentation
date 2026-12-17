@@ -1,0 +1,81 @@
+name: Build modded Sphaira
+
+on:
+  workflow_dispatch:
+    inputs:
+      heap_reserve_mib:
+        description: "HBL heap reserve in MiB (96 preserves upstream behavior)"
+        required: true
+        default: "96"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: devkitpro/devkita64:latest
+    steps:
+      - name: Checkout experiment repository
+        uses: actions/checkout@v4
+
+      - name: Install build prerequisites
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git make zip cmake ninja-build texinfo
+
+      - name: Prepare toolchain dependencies
+        run: |
+          git config --global --add safe.directory '*'
+          git clone --recurse-submodules https://github.com/switchbrew/libnx.git
+          git clone https://github.com/R-YaTian/newlib.git --branch iosupport
+          chmod -R a+rwX "$GITHUB_WORKSPACE"
+          cd newlib
+          ./build-libgloss-local.sh
+          cd ../libnx
+          make install -j"$(nproc)"
+
+      - name: Fetch pinned upstream Sphaira source
+        run: |
+          git clone https://github.com/NaGaa95/sphaira.git upstream
+          git -C upstream checkout 1973f031e2881c8512efdaca2a81a37f4feac64a
+
+      - name: Apply experiment patch
+        run: |
+          git -C upstream apply --check "$GITHUB_WORKSPACE/patches/0001-configurable-hbl-heap-reserve.patch"
+          git -C upstream apply "$GITHUB_WORKSPACE/patches/0001-configurable-hbl-heap-reserve.patch"
+
+      - name: Configure
+        env:
+          HEAP_RESERVE_MIB: ${{ inputs.heap_reserve_mib }}
+        run: |
+          case "$HEAP_RESERVE_MIB" in
+            ''|*[!0-9]*) echo "heap_reserve_mib must be a whole number" >&2; exit 2 ;;
+          esac
+          reserve_bytes=$((HEAP_RESERVE_MIB * 1024 * 1024))
+          cmake -S upstream -B upstream/build/Release -G Ninja \
+            -DCMAKE_BUILD_TYPE=MinSizeRel \
+            -DLTO=ON \
+            -DCMAKE_C_FLAGS="-DHBL_HEAP_RESERVE=${reserve_bytes}"
+
+      - name: Build
+        run: cmake --build upstream/build/Release --parallel "$(nproc)"
+
+      - name: Stage outputs
+        run: |
+          mkdir -p dist
+          cp upstream/build/Release/sphaira.nro dist/
+          cp upstream/build/Release/hbl/exefs/main dist/hbl-main
+          cp upstream/build/Release/hbl/exefs/main.npdm dist/hbl-main.npdm
+          printf '%s\n' \
+            "upstream_commit=1973f031e2881c8512efdaca2a81a37f4feac64a" \
+            "heap_reserve_mib=${{ inputs.heap_reserve_mib }}" \
+            > dist/build-info.txt
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: sphaira-miside-experiment
+          path: dist/
+          if-no-files-found: error
