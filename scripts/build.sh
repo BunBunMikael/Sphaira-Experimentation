@@ -69,6 +69,8 @@ cmake_file.write_text(cmake)
 print(f"Applied HBL-only heap reserve: {reserve} bytes")
 PY
 
+python3 "$ROOT/scripts/apply-forwarder-bootstrap.py" "$SRC"
+
 cmake --preset Release -DHBL_HEAP_RESERVE="$reserve_bytes"
 cmake --build --preset Release --parallel "$(nproc)"
 

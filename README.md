@@ -4,7 +4,7 @@ A reproducible build workspace for investigating why MiSide runs under HBMenu ti
 
 ## Build the modified Sphaira
 
-This repository contains the pinned upstream Sphaira source as a Git submodule, a local build script, and a GitHub Actions workflow. The build modifies only HBL's heap-reserve calculation and HBL's own CMake target definition, then compiles the complete application and embedded HBL loader.
+This repository contains the pinned upstream Sphaira source as a Git submodule, a local build script, and a GitHub Actions workflow. The build makes HBL load Sphaira as a first-stage NRO. Sphaira initializes its own application environment and then launches the configured target NRO through its normal launch path. HBL's return-NRO mechanism makes the target the final default, so exiting the target exits the forwarder. The build also retains the configurable HBL heap-reserve experiment.
 
 ### GitHub Actions (recommended)
 
@@ -15,7 +15,7 @@ This repository contains the pinned upstream Sphaira source as a Git submodule, 
 5. Download the `sphaira-miside-experiment-Release` artifact from the completed run.
 
 The artifact contains:
-- `sphaira.nro` — modified Sphaira homebrew menu.
+- `sphaira.nro` — Sphaira with automatic forwarder-target bootstrap.
 - `hbl-main` — HBL executable embedded into generated NSP forwarders.
 - `hbl-main.npdm` — HBL process metadata.
 - `build-info.txt` — exact upstream revision and reserve used.
@@ -30,7 +30,7 @@ Run:
 HEAP_RESERVE_MIB=96 bash scripts/build.sh
 ```
 
-The script initializes the `upstream` submodule, resets it to the pinned revision, applies the heap-reserve change only to HBL, and builds with the upstream CMake Release preset. The configurable define is attached only to the `hbl` target; global compiler flags and the devkitPro toolchain configuration are left untouched.
+The script initializes the `upstream` submodule, resets it to the pinned revision, applies the HBL heap-reserve setting and Sphaira-first forwarder bootstrap, and builds with the upstream CMake Release preset. The configurable define is attached only to the `hbl` target; global compiler flags and the devkitPro toolchain configuration are left untouched.
 
 ## Experiment controls
 
@@ -58,4 +58,4 @@ The upstream source is included as a pinned Git submodule rather than copied int
 
 ## Investigation status
 
-The HBL-only heap-reserve experiment is implemented. The workflow is being validated against the pinned upstream build; an artifact is not considered ready until the complete build and upload steps succeed.
+The Sphaira-first bootstrap is implemented in the build-time source transformation. The workflow must compile and upload successfully before the artifact is ready; runtime boot behavior still requires testing on the console.

@@ -120,6 +120,9 @@ jobs:
         print(f"Configured HBL-only heap reserve: {reserve} bytes ({mib} MiB).")
         PY
 
+    - name: Apply Sphaira-first forwarder bootstrap
+      run: python3 scripts/apply-forwarder-bootstrap.py upstream
+
     - name: Configure CMake
       working-directory: upstream
       env:
