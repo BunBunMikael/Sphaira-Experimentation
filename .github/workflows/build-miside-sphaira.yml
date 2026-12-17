@@ -67,10 +67,8 @@ jobs:
           #endif
 
           """
-          original_reserve = """    if (size > 0x6000000)
-              size -= 0x6000000;"""
-          replacement_reserve = """    if (size > HBL_HEAP_RESERVE)
-              size -= HBL_HEAP_RESERVE;"""
+          original_reserve = "if (size > 0x6000000)\\n        size -= 0x6000000;"
+          replacement_reserve = "if (size > HBL_HEAP_RESERVE)\\n        size -= HBL_HEAP_RESERVE;"
 
           if text.count(original_header) != 1:
               raise SystemExit("Expected HBL source header not found exactly once")
