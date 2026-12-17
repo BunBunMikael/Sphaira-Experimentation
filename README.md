@@ -31,4 +31,4 @@ This repository is a focused modification workspace. The upstream Sphaira projec
 
 ## Status
 
-Workspace initialized. No behavior-changing source patch has been committed yet.
+Workspace initialized. The first source patch is committed under `patches/`; it has not yet been built or tested on-console.
