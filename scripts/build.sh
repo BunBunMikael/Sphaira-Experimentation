@@ -1,25 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Build the experiment against a pinned upstream Sphaira revision.
+# Build the experiment from the pinned upstream Sphaira submodule.
 # Requires devkitPro Switch toolchain and Sphaira dependencies installed.
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 UPSTREAM_COMMIT="1973f031e2881c8512efdaca2a81a37f4feac64a"
 HEAP_RESERVE_MIB="${HEAP_RESERVE_MIB:-96}"
-WORK_DIR="${WORK_DIR:-$ROOT/work}"
-SRC="$WORK_DIR/sphaira"
+SRC="$ROOT/upstream"
 
 if ! [[ "$HEAP_RESERVE_MIB" =~ ^[0-9]+$ ]]; then
     echo "HEAP_RESERVE_MIB must be a whole number" >&2
     exit 2
 fi
 
-mkdir -p "$WORK_DIR"
-if [ ! -d "$SRC/.git" ]; then
-    git clone https://github.com/NaGaa95/sphaira.git "$SRC"
-fi
-
-git -C "$SRC" fetch origin "$UPSTREAM_COMMIT"
+git -C "$ROOT" submodule update --init upstream
 git -C "$SRC" checkout --detach "$UPSTREAM_COMMIT"
 git -C "$SRC" reset --hard "$UPSTREAM_COMMIT"
 git -C "$SRC" clean -fdx
