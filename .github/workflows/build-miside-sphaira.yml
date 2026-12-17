@@ -63,53 +63,73 @@ jobs:
         test "$(git -C upstream rev-parse HEAD)" = "1973f031e2881c8512efdaca2a81a37f4feac64a"
 
     - name: Apply experiment change
+      env:
+        HEAP_RESERVE_MIB: \${{ inputs.heap_reserve_mib || '96' }}
       run: |
         python3 - <<'PY'
         from pathlib import Path
+        import os
         import re
+
+        mib = os.environ["HEAP_RESERVE_MIB"]
+        if not mib.isdecimal():
+            raise SystemExit("heap_reserve_mib must be a whole number")
+        reserve = int(mib) * 1024 * 1024
 
         source = Path("upstream/hbl/source/main.c")
         text = source.read_text()
-
-        original_header = """#include <switch.h>
-        #include <string.h>
-
-        """
-        replacement_header = """#include <switch.h>
-        #include <string.h>
-
-        // The forwarder experiment can override this at HBL build time.
-        // Keep upstream's 96 MiB reserve as the default.
-        #ifndef HBL_HEAP_RESERVE
-        #define HBL_HEAP_RESERVE 0x6000000ULL
-        #endif
-
-        """
-
+        original_header = "#include <switch.h>\n#include <string.h>\n\n"
+        replacement_header = (
+            original_header
+            + "// Configurable HBL heap reserve; upstream default is 96 MiB.\n"
+            + "#ifndef HBL_HEAP_RESERVE\n"
+            + "#define HBL_HEAP_RESERVE 0x6000000ULL\n"
+            + "#endif\n\n"
+        )
         pattern = r"if \(size > 0x6000000\)\s+size -= 0x6000000;"
-        replacement = "if (size > HBL_HEAP_RESERVE)\n        size -= HBL_HEAP_RESERVE;"
-        matches = list(re.finditer(pattern, text))
-        if len(matches) != 1:
-            raise SystemExit(f"Expected one upstream heap reserve block, found {len(matches)}")
-        text = re.sub(pattern, lambda _: replacement, text, count=1)
-
+        if len(list(re.finditer(pattern, text))) != 1:
+            raise SystemExit("Expected exactly one upstream 96 MiB heap-reserve block")
+        text = re.sub(
+            pattern,
+            "if (size > HBL_HEAP_RESERVE)\n        size -= HBL_HEAP_RESERVE;",
+            text,
+            count=1,
+        )
         if text.count(original_header) != 1:
             raise SystemExit("Expected HBL source header not found exactly once")
-        text = text.replace(original_header, replacement_header, 1)
-        source.write_text(text)
-        print("Applied configurable HBL heap reserve.")
+        source.write_text(text.replace(original_header, replacement_header, 1))
+
+        cmake_file = Path("upstream/hbl/CMakeLists.txt")
+        cmake = cmake_file.read_text()
+        if "HBL_HEAP_RESERVE=\${HBL_HEAP_RESERVE}" in cmake:
+            raise SystemExit("HBL heap reserve CMake definition is already present")
+        marker = '    VERSION="\${CMAKE_PROJECT_VERSION}"\n'
+        if cmake.count(marker) != 1:
+            raise SystemExit("Could not identify HBL target compile-definition block")
+        cmake = cmake.replace(
+            marker,
+            marker + '    HBL_HEAP_RESERVE=\${HBL_HEAP_RESERVE}\n',
+            1,
+        )
+        cmake = cmake.replace(
+            "add_executable(hbl\n",
+            'set(HBL_HEAP_RESERVE "100663296" CACHE STRING "HBL heap reserve in bytes")\n\nadd_executable(hbl\n',
+            1,
+        )
+        cmake_file.write_text(cmake)
+        print(f"Configured HBL-only heap reserve: {reserve} bytes ({mib} MiB).")
         PY
 
     - name: Configure CMake
       working-directory: upstream
       env:
-        HEAP_RESERVE_MIB: ${{ inputs.heap_reserve_mib || '96' }}
+        HEAP_RESERVE_MIB: \${{ inputs.heap_reserve_mib || '96' }}
       run: |
         case "$HEAP_RESERVE_MIB" in
           ''|*[!0-9]*) echo "heap_reserve_mib must be a whole number" >&2; exit 2 ;;
         esac
         reserve_bytes=$((HEAP_RESERVE_MIB * 1024 * 1024))
-        cmake --preset ${{ matrix.preset }} -DCMAKE_C_FLAGS="-DHBL_HEAP_RESERVE=${reserve_bytes}"
+        cmake --preset \${{ matrix.preset }} -DHBL_HEAP_RESERVE="$reserve_bytes"
 
     - name: Build
       working-directory: upstream
