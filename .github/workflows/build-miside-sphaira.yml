@@ -19,101 +19,115 @@ jobs:
   build:
     runs-on: ubuntu-latest
     container: devkitpro/devkita64:latest
+
     steps:
-      - name: Checkout experiment repository
-        uses: actions/checkout@v4
-        with:
-          submodules: recursive
+    - uses: actions/checkout@v6
+      with:
+        submodules: recursive
 
-      - name: Install build prerequisites
-        run: |
-          apt-get update
-          apt-get install -y --no-install-recommends git make zip cmake ninja-build texinfo
+    - name: Update packages
+      run: |
+        sudo -n apt-get update
+        sudo -n apt-get upgrade -y texinfo
 
-      - name: Prepare toolchain dependencies
-        run: |
-          git config --global --add safe.directory '*'
-          git clone --recurse-submodules https://github.com/switchbrew/libnx.git
-          git clone https://github.com/R-YaTian/newlib.git --branch iosupport
-          chmod -R 777 "$GITHUB_WORKSPACE"
-          cd newlib
-          ./build-libgloss-local.sh
-          cd ../libnx
-          make install -j"$(nproc)"
+    - name: Silence all git safe directory warnings
+      run: git config --system --add safe.directory '*'
 
-      - name: Verify pinned upstream source
-        run: |
-          test "$(git -C upstream rev-parse HEAD)" = "1973f031e2881c8512efdaca2a81a37f4feac64a"
+    - name: Checkout latest libnx commit
+      run: |
+        git clone --recurse-submodules https://github.com/switchbrew/libnx.git
 
-      - name: Apply experiment change
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
+    - name: Checkout custom iosupport branch newlib commit
+      run: |
+        git clone https://github.com/R-YaTian/newlib.git -b iosupport
 
-          source = Path("upstream/hbl/source/main.c")
-          text = source.read_text()
+    - uses: lukka/get-cmake@v4.4.2
 
-          original_header = """#include <switch.h>
-          #include <string.h>
+    - name: Set workspace permissions
+      run: chmod 777 -R "$GITHUB_WORKSPACE"
 
-          """
-          replacement_header = """#include <switch.h>
-          #include <string.h>
+    - name: Build libgloss
+      run: |
+        cd newlib
+        ./build-libgloss-local.sh
 
-          // The forwarder experiment can override this at HBL build time.
-          // Keep upstream's 96 MiB reserve as the default.
-          #ifndef HBL_HEAP_RESERVE
-          #define HBL_HEAP_RESERVE 0x6000000ULL
-          #endif
+    - name: Build and install libnx
+      run: |
+        cd libnx
+        make install -j$(nproc)
 
-          """
-          import re
-          pattern = r"if \(size > 0x6000000\)\s+size -= 0x6000000;"
-          replacement = "if (size > HBL_HEAP_RESERVE)\n        size -= HBL_HEAP_RESERVE;"
-          matches = list(re.finditer(pattern, text))
-          if len(matches) != 1:
-              raise SystemExit(f"Expected one upstream heap reserve block, found {len(matches)}")
-          text = re.sub(pattern, lambda _: replacement, text, count=1)
+    - name: Verify pinned upstream source
+      run: |
+        test "$(git -C upstream rev-parse HEAD)" = "1973f031e2881c8512efdaca2a81a37f4feac64a"
 
-          if text.count(original_header) != 1:
-              raise SystemExit("Expected HBL source header not found exactly once")
-          text = text.replace(original_header, replacement_header, 1)
-          source.write_text(text)
-          print("Applied configurable HBL heap reserve.")
-          PY
+    - name: Apply experiment change
+      run: |
+        python3 - <<'PY'
+        from pathlib import Path
+        import re
 
-      - name: Configure
-        env:
-          HEAP_RESERVE_MIB: ${{ inputs.heap_reserve_mib || '96' }}
-        run: |
-          case "$HEAP_RESERVE_MIB" in
-            ''|*[!0-9]*) echo "heap_reserve_mib must be a whole number" >&2; exit 2 ;;
-          esac
-          reserve_bytes=$((HEAP_RESERVE_MIB * 1024 * 1024))
-          cmake -S upstream -B upstream/build/Release -G Ninja \
-            -DCMAKE_BUILD_TYPE=MinSizeRel \
-            -DLTO=ON \
-            -DCMAKE_C_FLAGS="-DHBL_HEAP_RESERVE=${reserve_bytes}"
+        source = Path("upstream/hbl/source/main.c")
+        text = source.read_text()
 
-      - name: Build
-        run: cmake --build upstream/build/Release --parallel "$(nproc)"
+        original_header = """#include <switch.h>
+        #include <string.h>
 
-      - name: Stage outputs
-        env:
-          HEAP_RESERVE_MIB: ${{ inputs.heap_reserve_mib || '96' }}
-        run: |
-          mkdir -p dist
-          cp upstream/build/Release/sphaira.nro dist/
-          cp upstream/build/Release/hbl/exefs/main dist/hbl-main
-          cp upstream/build/Release/hbl/exefs/main.npdm dist/hbl-main.npdm
-          printf '%s\\n' \
-            "upstream_commit=1973f031e2881c8512efdaca2a81a37f4feac64a" \
-            "heap_reserve_mib=$HEAP_RESERVE_MIB" \
-            > dist/build-info.txt
+        """
+        replacement_header = """#include <switch.h>
+        #include <string.h>
 
-      - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: sphaira-miside-experiment
-          path: dist/
-          if-no-files-found: error
+        // The forwarder experiment can override this at HBL build time.
+        // Keep upstream's 96 MiB reserve as the default.
+        #ifndef HBL_HEAP_RESERVE
+        #define HBL_HEAP_RESERVE 0x6000000ULL
+        #endif
+
+        """
+
+        pattern = r"if \(size > 0x6000000\)\s+size -= 0x6000000;"
+        replacement = "if (size > HBL_HEAP_RESERVE)\\n        size -= HBL_HEAP_RESERVE;"
+        matches = list(re.finditer(pattern, text))
+        if len(matches) != 1:
+            raise SystemExit(f"Expected one upstream heap reserve block, found {len(matches)}")
+        text = re.sub(pattern, lambda _: replacement, text, count=1)
+
+        if text.count(original_header) != 1:
+            raise SystemExit("Expected HBL source header not found exactly once")
+        text = text.replace(original_header, replacement_header, 1)
+        source.write_text(text)
+        print("Applied configurable HBL heap reserve.")
+        PY
+
+    - name: Configure CMake
+      working-directory: upstream
+      env:
+        HEAP_RESERVE_MIB: ${{ inputs.heap_reserve_mib || '96' }}
+      run: |
+        case "$HEAP_RESERVE_MIB" in
+          ''|*[!0-9]*) echo "heap_reserve_mib must be a whole number" >&2; exit 2 ;;
+        esac
+        reserve_bytes=$((HEAP_RESERVE_MIB * 1024 * 1024))
+        cmake --preset Release -DCMAKE_C_FLAGS="-DHBL_HEAP_RESERVE=${reserve_bytes}"
+
+    - name: Build
+      working-directory: upstream
+      run: cmake --build --preset Release --parallel $(nproc)
+
+    - name: Stage outputs
+      env:
+        HEAP_RESERVE_MIB: ${{ inputs.heap_reserve_mib || '96' }}
+      run: |
+        mkdir -p dist
+        cp upstream/build/Release/sphaira.nro dist/
+        cp upstream/build/Release/hbl/exefs/main dist/hbl-main
+        cp upstream/build/Release/hbl/exefs/main.npdm dist/hbl-main.npdm
+        printf '%s\n' \
+          "upstream_commit=1973f031e2881c8512efdaca2a81a37f4feac64a" \
+          "heap_reserve_mib=$HEAP_RESERVE_MIB" \
+          > dist/build-info.txt
+
+    - name: Deploy
+      uses: actions/upload-artifact@master
+      with:
+        name: sphaira-miside-experiment
+        path: dist/
