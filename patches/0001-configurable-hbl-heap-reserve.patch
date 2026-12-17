@@ -13,8 +13,12 @@ diff --git a/hbl/source/main.c b/hbl/source/main.c
 +#endif
 +
  #define EXIT_DETECTION_STR "if this isn't replaced i will exit :)"
-@@ -126,2 +133,2 @@
+@@ -123,6 +130,6 @@
+     if (size == 0)
+         size = 0x2000000*16;
 -    if (size > 0x6000000)
 -        size -= 0x6000000;
++    if (size > HBL_HEAP_RESERVE)
++        size -= HBL_HEAP_RESERVE;
 +    if (size > HBL_HEAP_RESERVE)
 +        size -= HBL_HEAP_RESERVE;
