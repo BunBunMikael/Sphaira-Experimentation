@@ -20,5 +20,3 @@ diff --git a/hbl/source/main.c b/hbl/source/main.c
 -        size -= 0x6000000;
 +    if (size > HBL_HEAP_RESERVE)
 +        size -= HBL_HEAP_RESERVE;
-+    if (size > HBL_HEAP_RESERVE)
-+        size -= HBL_HEAP_RESERVE;
