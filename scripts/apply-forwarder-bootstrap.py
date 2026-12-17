@@ -47,10 +47,10 @@ replace_once(
 replace_once(
     "sphaira/source/owo.cpp",
     """    // fix args to include nro path
-    if (config.args.empty()) {
-        config.args = config.nro_path;
+    if (target_args.empty()) {
+        config.args = target_nro_path;
     } else {
-        config.args = config.nro_path + ' ' + config.args;
+        config.args = target_nro_path + ' ' + target_args;
     }""",
     """    // Preserve the payload. The forwarder starts Sphaira first; Sphaira
     // initializes its own application environment and then launches this NRO.
@@ -89,7 +89,7 @@ replace_once(
         add_file_entry(romfs, "/nextArgv", sphaira_argv.data(), sphaira_argv.length());
         add_file_entry(romfs, "/nextNroPath", next_nro_path.data(), next_nro_path.length());
         add_file_entry(romfs, "/returnArgv", config.args.data(), config.args.length());
-        add_file_entry(romfs, "/returnNroPath", config.nro_path.data(), config.nro_path.length());"""
+        add_file_entry(romfs, "/returnNroPath", target_nro_path.data(), target_nro_path.length());"""
 )
 
 replace_once(
