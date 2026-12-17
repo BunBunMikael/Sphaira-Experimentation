@@ -1,0 +1,28 @@
+diff --git a/hbl/source/main.c b/hbl/source/main.c
+index cde3aa1..EXPERIMENTAL 100644
+--- a/hbl/source/main.c
++++ b/hbl/source/main.c
+@@ -1,5 +1,11 @@
+ #include <switch.h>
+ #include <string.h>
+ 
++// The forwarder experiment can override this at HBL build time, for example:
++//   -DHBL_HEAP_RESERVE=0x02000000
++// Keep upstream's 96 MiB reserve as the default.
++#ifndef HBL_HEAP_RESERVE
++#define HBL_HEAP_RESERVE 0x6000000ULL
++#endif
++
+ #define EXIT_DETECTION_STR "if this isn't replaced i will exit :)"
+ 
+ // this uses 16KiB less than nx-hbloader.
+@@ -123,7 +129,7 @@ static u64 calculateMaxHeapSize(void) {
+     if (size == 0)
+         size = 0x2000000*16;
+-    if (size > 0x6000000)
+-        size -= 0x6000000;
++    if (size > HBL_HEAP_RESERVE)
++        size -= HBL_HEAP_RESERVE;
+ 
+     return size;
+ }
