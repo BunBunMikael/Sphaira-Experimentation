@@ -4,7 +4,7 @@ A reproducible build workspace for investigating why MiSide runs under HBMenu ti
 
 ## Build the modified Sphaira
 
-This repository contains the experiment patches, a local build script, and a GitHub Actions workflow. The build script checks out a **pinned upstream Sphaira revision**, applies the local patch, and builds the complete application and embedded HBL loader.
+This repository contains the pinned upstream Sphaira source as a Git submodule, the experiment patches, a local build script, and a GitHub Actions workflow. The submodule pins the exact upstream revision; the build applies the local patch and compiles the complete application and embedded HBL loader.
 
 ### GitHub Actions (recommended)
 
@@ -30,7 +30,7 @@ Run:
 HEAP_RESERVE_MIB=96 bash scripts/build.sh
 ```
 
-The script downloads the pinned upstream source into `work/sphaira`, resets that working copy to the pinned revision, applies the patch, and builds it. It does not modify the original upstream repository or this repository's tracked files.
+The script initializes the `upstream` submodule, resets it to the pinned revision, applies the patch, and builds it. The patch modifies only the submodule's working tree; it does not change the submodule pointer or your other repositories.
 
 ## Experiment controls
 
@@ -42,6 +42,7 @@ The reserve is only one variable under investigation. Changing it is not assumed
 
 ## Repository contents
 
+- `upstream/` — upstream Sphaira source, pinned as a Git submodule.
 - `patches/` — source modifications applied to upstream.
 - `scripts/build.sh` — local reproducible build entry point.
 - `.github/workflows/build-miside-sphaira.yml` — hosted build workflow.
@@ -53,7 +54,7 @@ The reserve is only one variable under investigation. Changing it is not assumed
 - Pinned revision: `1973f031e2881c8512efdaca2a81a37f4feac64a`
 - Build requirements and dependencies are maintained by upstream; the workflow follows its devkitPro/libnx/newlib build process.
 
-The upstream source is fetched at build time rather than duplicated in this repository. This keeps the experiment patch small and makes the exact source revision explicit. A build therefore requires network access to GitHub and the toolchain/dependency repositories.
+The upstream source is included as a pinned Git submodule rather than copied into this repository's Git history. Cloning this repository with submodules (or running the build script) fetches that exact source revision. A build still requires network access to GitHub and the toolchain/dependency repositories.
 
 ## Investigation status
 
