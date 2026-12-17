@@ -1,9 +1,6 @@
-name: Build modded Sphaira
+name: build
 
 on:
-  push:
-    branches:
-      - miside-forwarder-experiment
   workflow_dispatch:
     inputs:
       heap_reserve_mib:
@@ -11,13 +8,18 @@ on:
         required: true
         default: "96"
         type: string
-
-permissions:
-  contents: read
+  push:
+    branches:
+      - miside-forwarder-experiment
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        preset: [Release]
+    runs-on: ${{ matrix.os }}
     container: devkitpro/devkita64:latest
 
     steps:
@@ -84,8 +86,8 @@ jobs:
 
         """
 
-        pattern = r"if \(size > 0x6000000\)\s+size -= 0x6000000;"
-        replacement = "if (size > HBL_HEAP_RESERVE)\n        size -= HBL_HEAP_RESERVE;"
+        pattern = r"if \\(size > 0x6000000\\)\\s+size -= 0x6000000;"
+        replacement = "if (size > HBL_HEAP_RESERVE)\\n        size -= HBL_HEAP_RESERVE;"
         matches = list(re.finditer(pattern, text))
         if len(matches) != 1:
             raise SystemExit(f"Expected one upstream heap reserve block, found {len(matches)}")
@@ -107,27 +109,18 @@ jobs:
           ''|*[!0-9]*) echo "heap_reserve_mib must be a whole number" >&2; exit 2 ;;
         esac
         reserve_bytes=$((HEAP_RESERVE_MIB * 1024 * 1024))
-        cmake --preset Release -DCMAKE_C_FLAGS="-DHBL_HEAP_RESERVE=${reserve_bytes}"
+        cmake --preset ${{ matrix.preset }} -DCMAKE_C_FLAGS="-DHBL_HEAP_RESERVE=${reserve_bytes}"
 
     - name: Build
       working-directory: upstream
-      run: cmake --build --preset Release --parallel $(nproc)
-
-    - name: Stage outputs
-      env:
-        HEAP_RESERVE_MIB: ${{ inputs.heap_reserve_mib || '96' }}
-      run: |
-        mkdir -p dist
-        cp upstream/build/Release/sphaira.nro dist/
-        cp upstream/build/Release/hbl/exefs/main dist/hbl-main
-        cp upstream/build/Release/hbl/exefs/main.npdm dist/hbl-main.npdm
-        printf '%s\n' \
-          "upstream_commit=1973f031e2881c8512efdaca2a81a37f4feac64a" \
-          "heap_reserve_mib=$HEAP_RESERVE_MIB" \
-          > dist/build-info.txt
+      run: cmake --build --preset ${{ matrix.preset }} --parallel $(nproc)
 
     - name: Deploy
+      if: ${{ github.event_name != 'pull_request' && github.event.action != 'unassigned' }}
       uses: actions/upload-artifact@master
       with:
-        name: sphaira-miside-experiment
-        path: dist/
+        name: sphaira-miside-experiment-${{ matrix.preset }}
+        path: |
+          upstream/build/${{ matrix.preset }}/sphaira.nro
+          upstream/build/${{ matrix.preset }}/hbl/exefs/main
+          upstream/build/${{ matrix.preset }}/hbl/exefs/main.npdm
