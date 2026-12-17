@@ -47,10 +47,10 @@ replace_once(
 replace_once(
     "sphaira/source/owo.cpp",
     """    // fix args to include nro path
-    if (target_args.empty()) {
-        config.args = target_nro_path;
+    if (config.args.empty()) {
+        config.args = config.nro_path;
     } else {
-        config.args = target_nro_path + ' ' + target_args;
+        config.args = config.nro_path + ' ' + config.args;
     }""",
     """    // Preserve the payload. The forwarder starts Sphaira first; Sphaira
     // initializes its own application environment and then launches this NRO.
@@ -61,10 +61,10 @@ replace_once(
 
     // HBL's initial NRO is Sphaira. The target is recorded as the return NRO:
     // HBL uses it as the final default, so exiting the target exits the title.
-    if (config.args.empty()) {
-        config.args = config.nro_path;
+    if (target_args.empty()) {
+        config.args = target_nro_path;
     } else {
-        config.args = config.nro_path + ' ' + config.args;
+        config.args = target_nro_path + ' ' + target_args;
     }"""
 )
 
