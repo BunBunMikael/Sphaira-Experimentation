@@ -68,8 +68,8 @@ jobs:
 
           """
           import re
-          pattern = r"if \\(size > 0x6000000\\)\\s+size -= 0x6000000;"
-          replacement = "if (size > HBL_HEAP_RESERVE)\\n        size -= HBL_HEAP_RESERVE;"
+          pattern = r"if \(size > 0x6000000\)\s+size -= 0x6000000;"
+          replacement = "if (size > HBL_HEAP_RESERVE)\n        size -= HBL_HEAP_RESERVE;"
           matches = list(re.finditer(pattern, text))
           if len(matches) != 1:
               raise SystemExit(f"Expected one upstream heap reserve block, found {len(matches)}")
