@@ -35,7 +35,7 @@ jobs:
           git config --global --add safe.directory '*'
           git clone --recurse-submodules https://github.com/switchbrew/libnx.git
           git clone https://github.com/R-YaTian/newlib.git --branch iosupport
-          chmod -R a+rwX "$GITHUB_WORKSPACE"
+          chmod -R 777 "$GITHUB_WORKSPACE"
           cd newlib
           ./build-libgloss-local.sh
           cd ../libnx
