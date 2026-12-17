@@ -19,6 +19,8 @@ jobs:
     steps:
       - name: Checkout experiment repository
         uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
       - name: Install build prerequisites
         run: |
@@ -36,10 +38,9 @@ jobs:
           cd ../libnx
           make install -j"$(nproc)"
 
-      - name: Fetch pinned upstream Sphaira source
+      - name: Verify pinned upstream source
         run: |
-          git clone https://github.com/NaGaa95/sphaira.git upstream
-          git -C upstream checkout 1973f031e2881c8512efdaca2a81a37f4feac64a
+          test "$(git -C upstream rev-parse HEAD)" = "1973f031e2881c8512efdaca2a81a37f4feac64a"
 
       - name: Apply experiment patch
         run: |
