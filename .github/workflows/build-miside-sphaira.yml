@@ -1,6 +1,9 @@
 name: Build modded Sphaira
 
 on:
+  push:
+    branches:
+      - miside-forwarder-experiment
   workflow_dispatch:
     inputs:
       heap_reserve_mib:
@@ -49,7 +52,7 @@ jobs:
 
       - name: Configure
         env:
-          HEAP_RESERVE_MIB: ${{ inputs.heap_reserve_mib }}
+          HEAP_RESERVE_MIB: ${{ inputs.heap_reserve_mib || '96' }}
         run: |
           case "$HEAP_RESERVE_MIB" in
             ''|*[!0-9]*) echo "heap_reserve_mib must be a whole number" >&2; exit 2 ;;
@@ -64,14 +67,16 @@ jobs:
         run: cmake --build upstream/build/Release --parallel "$(nproc)"
 
       - name: Stage outputs
+        env:
+          HEAP_RESERVE_MIB: ${{ inputs.heap_reserve_mib || '96' }}
         run: |
           mkdir -p dist
           cp upstream/build/Release/sphaira.nro dist/
           cp upstream/build/Release/hbl/exefs/main dist/hbl-main
           cp upstream/build/Release/hbl/exefs/main.npdm dist/hbl-main.npdm
-          printf '%s\n' \
+          printf '%s\\n' \
             "upstream_commit=1973f031e2881c8512efdaca2a81a37f4feac64a" \
-            "heap_reserve_mib=${{ inputs.heap_reserve_mib }}" \
+            "heap_reserve_mib=$HEAP_RESERVE_MIB" \
             > dist/build-info.txt
 
       - name: Upload build artifacts
