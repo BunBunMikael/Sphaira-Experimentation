@@ -12,49 +12,40 @@ The captured MiSide log reached `nativeUnityPlayerSetRunning(true)` and `nativeR
 
 ## Sphaira forwarder architecture
 
-The generated NSP does not package the target NRO as the title's executable. It packages Sphaira's HBL loader as the program executable and stores the target NRO path and arguments in RomFS (the loader reads `/nextNroPath` and `/nextArgv`).
+The generated NSP packages Sphaira's HBL loader as the program executable and stores the target NRO path and arguments in RomFS. HBL reads `/nextNroPath` and `/nextArgv`, allocates its heap, maps the NRO segments into its own process with `svcMapProcessCodeMemory`, and supplies the NRO ABI configuration.
 
-The loader then:
-1. Reads the target NRO path and arguments.
-2. Computes and allocates its heap using `svcSetHeapSize`.
-3. Maps the NRO segments into the HBL process with `svcMapProcessCodeMemory`.
-4. Sets segment permissions and constructs the NRO ABI configuration.
-5. Supplies an applet-type override and an override-heap value to the NRO.
+The target NRO therefore runs inside the HBL process and inherits HBL's process configuration; it is not launched as a separately-created process with an independent NPDM.
 
-Consequently, the target NRO runs inside the HBL process and inherits the HBL process configuration.
+## HBL heap calculation
 
-## Heap calculation in upstream HBL
+Upstream `hbl/source/main.c` calculates an initial heap from total and used memory, subtracts a 2 MiB margin, aligns down to 2 MiB, uses a fallback if the result is zero, and then subtracts a 96 MiB reserve when the computed size exceeds 96 MiB.
 
-The current upstream calculation is:
-
-- Read total and used memory with `svcGetInfo`.
-- If total memory exceeds used memory plus 2 MiB, calculate the difference.
-- Align the result down to a 2 MiB boundary.
-- If the resulting heap is zero, use the fallback value.
-- If the heap exceeds 96 MiB, subtract 96 MiB.
-
-This is a loader heap policy, not proof that the target NRO has only 96 MiB available. The NRO's override heap is the remaining portion after loader/NRO mapping requirements.
-
-## NPDM configuration points
-
-The generated Program NCA embeds HBL's executable and `main.npdm`. Sphaira patches the NPDM title ID, address-space type, CPU-core permissions, and optional SVC debug capability. The baseline HBL configuration is defined in `hbl/hbl.json` upstream.
-
-Sphaira's forwarder UI exposes address-space and core-mode choices. Address-space changes affect virtual address layout; they should not be treated as direct physical-memory increases.
+The experiment patch makes only that final reserve configurable at compile time. The default remains 96 MiB.
 
 ## Memory probe results
 
-The probe reported:
-- NSP launch: 3,444,572,160 bytes total.
-- Other tested forwarder/HBL contexts: 3,343,908,864 bytes total.
+- NSP launch reported 3,444,572,160 bytes total.
+- Other tested forwarder/HBL contexts reported 3,343,908,864 bytes total.
 - Difference: 100,663,296 bytes (96 MiB).
+- Additional non-system-memory fields duplicated the ordinary total/used values.
+- Resource-limit handle acquisition failed with `0x0000e401`.
 
-Other queried non-system-memory values duplicated the ordinary total/used values. Attempts to obtain the resource-limit handle failed with `0x0000e401`.
+This establishes a difference in reported accounting, not a causal explanation for MiSide's hang. The reserve experiment must not be conflated with that accounting difference.
 
-Interpretation: this establishes a difference in reported accounting, not a causal explanation for MiSide's hang. Do not tune the loader based solely on this number.
+## Build reproducibility
+
+The build workspace pins upstream Sphaira to commit `1973f031e2881c8512efdaca2a81a37f4feac64a`.
+
+- `scripts/build.sh` fetches that exact revision, applies `patches/0001-configurable-hbl-heap-reserve.patch`, and builds the full Sphaira NRO and HBL outputs.
+- `.github/workflows/build-miside-sphaira.yml` performs the same process in a devkitPro container and uploads the outputs as a workflow artifact.
+- The build workflow is manually triggered and accepts a heap reserve in MiB.
+- The default is 96 MiB, preserving upstream behavior.
+
+The upstream source itself is fetched during the build rather than copied into this repository. This keeps the source provenance and revision explicit while avoiding a second, divergent copy of the upstream project.
 
 ## Planned experiment sequence
 
-1. Add a diagnostic mode that records the effective forwarder configuration and HBL heap calculation.
-2. Make the HBL heap reserve configurable while retaining 96 MiB as the default.
-3. Preserve a baseline mode for direct comparison.
-4. Build and verify the experimental forwarder before changing additional loader behavior.
+1. Run the baseline build with the 96 MiB reserve.
+2. Confirm that the artifact contains Sphaira and HBL outputs.
+3. Build a second variant with a lower reserve, changing no other variables.
+4. Compare launch behavior before changing NPDM, applet override, NRO mapping, or other loader behavior.
