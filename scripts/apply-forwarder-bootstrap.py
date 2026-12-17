@@ -56,7 +56,7 @@ replace_once(
     // initializes its own application environment and then launches this NRO.
     const auto target_nro_path = config.nro_path;
     const auto target_args = config.args;
-    const auto sphaira_nro_path = App::GetExePath().s;
+    const auto sphaira_nro_path = App::GetExePath().toString();
     const auto sphaira_argv = nro_add_arg_file(sphaira_nro_path);
 
     // HBL's initial NRO is Sphaira. The target is recorded as the return NRO:
