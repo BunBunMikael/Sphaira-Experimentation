@@ -64,7 +64,7 @@ jobs:
 
     - name: Apply experiment change
       env:
-        HEAP_RESERVE_MIB: \${{ inputs.heap_reserve_mib || '96' }}
+        HEAP_RESERVE_MIB: ${{ inputs.heap_reserve_mib || '96' }}
       run: |
         python3 - <<'PY'
         from pathlib import Path
@@ -101,14 +101,14 @@ jobs:
 
         cmake_file = Path("upstream/hbl/CMakeLists.txt")
         cmake = cmake_file.read_text()
-        if "HBL_HEAP_RESERVE=\${HBL_HEAP_RESERVE}" in cmake:
+        if "HBL_HEAP_RESERVE=${HBL_HEAP_RESERVE}" in cmake:
             raise SystemExit("HBL heap reserve CMake definition is already present")
-        marker = '    VERSION="\${CMAKE_PROJECT_VERSION}"\n'
+        marker = '    VERSION="${CMAKE_PROJECT_VERSION}"\n'
         if cmake.count(marker) != 1:
             raise SystemExit("Could not identify HBL target compile-definition block")
         cmake = cmake.replace(
             marker,
-            marker + '    HBL_HEAP_RESERVE=\${HBL_HEAP_RESERVE}\n',
+            marker + '    HBL_HEAP_RESERVE=${HBL_HEAP_RESERVE}\n',
             1,
         )
         cmake = cmake.replace(
@@ -123,13 +123,13 @@ jobs:
     - name: Configure CMake
       working-directory: upstream
       env:
-        HEAP_RESERVE_MIB: \${{ inputs.heap_reserve_mib || '96' }}
+        HEAP_RESERVE_MIB: ${{ inputs.heap_reserve_mib || '96' }}
       run: |
         case "$HEAP_RESERVE_MIB" in
           ''|*[!0-9]*) echo "heap_reserve_mib must be a whole number" >&2; exit 2 ;;
         esac
         reserve_bytes=$((HEAP_RESERVE_MIB * 1024 * 1024))
-        cmake --preset \${{ matrix.preset }} -DHBL_HEAP_RESERVE="$reserve_bytes"
+        cmake --preset ${{ matrix.preset }} -DHBL_HEAP_RESERVE="$reserve_bytes"
 
     - name: Build
       working-directory: upstream
