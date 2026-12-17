@@ -1,34 +1,60 @@
-# Sphaira – MiSide forwarder investigation
+# Sphaira – MiSide forwarder experiment
 
-Experimental workbench for investigating why the MiSide NRO starts under HBMenu title takeover but hangs during Unity initialization when launched through an NSP forwarder.
+A reproducible build workspace for investigating why MiSide runs under HBMenu title takeover but hangs during Unity initialization when launched through NSP forwarders.
 
-This repository is a focused modification workspace. The upstream Sphaira project remains the source of truth; this repository will hold the experiment's implementation, patches, build workflow, and investigation notes.
+## Build the modified Sphaira
 
-## Upstream
+This repository contains the experiment patches, a local build script, and a GitHub Actions workflow. The build script checks out a **pinned upstream Sphaira revision**, applies the local patch, and builds the complete application and embedded HBL loader.
 
-- Sphaira: https://github.com/NaGaa95/sphaira
-- Relevant upstream code:
-  - `sphaira/source/owo.cpp` — forwarder NSP/NCA generation and NPDM patching.
-  - `hbl/source/main.c` — HBL loader, NRO mapping, and heap sizing.
-  - `hbl/hbl.json` — baseline HBL NPDM configuration.
-  - `sphaira/source/ui/menus/homebrew.cpp` — forwarder configuration UI.
+### GitHub Actions (recommended)
 
-## Current investigation
+1. Open the **Actions** tab.
+2. Select **Build modded Sphaira**.
+3. Choose **Run workflow** on branch `miside-forwarder-experiment`.
+4. Leave `heap_reserve_mib` at `96` for upstream-equivalent behavior, or choose a test value.
+5. Download the `sphaira-miside-experiment` artifact from the completed run.
 
-- MiSide runs when launched through HBMenu title takeover.
-- It hangs during early Unity rendering when launched via NSP forwarders, including Sphaira's forwarder.
-- Existing memory-probe results show a 96 MiB difference in reported total memory between two launch contexts, but that difference alone does not explain the failure.
-- The HBL loader calculates a heap from reported total/used memory, reserves a 2 MiB margin, aligns down to 2 MiB, then withholds 96 MiB when the computed heap exceeds that amount.
-- The forwarder launches the bundled HBL loader; the target NRO is mapped into that process. The NRO does not receive a separately-created process with its own NPDM.
+The artifact contains:
+- `sphaira.nro` — modified Sphaira homebrew menu.
+- `hbl-main` — HBL executable embedded into generated NSP forwarders.
+- `hbl-main.npdm` — HBL process metadata.
+- `build-info.txt` — exact upstream revision and reserve used.
 
-## Experimental principles
+### Local build
 
-1. Keep the normal Sphaira forwarder behavior available.
-2. Make each experiment independently selectable and reversible.
-3. Record the effective forwarder/NPDM settings and loader heap calculations.
-4. Change one variable at a time; do not assume that the observed 96 MiB accounting difference is causal.
-5. Do not change the NRO mapping or Unity-facing behavior until the launch configuration and heap behavior are better characterized.
+Requires devkitPro's Switch toolchain, the Sphaira dependencies listed in upstream's build instructions, CMake, Ninja, Git, and a C/C++ build environment.
 
-## Status
+Run:
 
-Workspace initialized. The first source patch is committed under `patches/`; it has not yet been built or tested on-console.
+```sh
+HEAP_RESERVE_MIB=96 bash scripts/build.sh
+```
+
+The script downloads the pinned upstream source into `work/sphaira`, resets that working copy to the pinned revision, applies the patch, and builds it. It does not modify the original upstream repository or this repository's tracked files.
+
+## Experiment controls
+
+- `HEAP_RESERVE_MIB=96`: preserves upstream's existing 96 MiB HBL heap reserve.
+- `HEAP_RESERVE_MIB=64`: experimental 64 MiB reserve.
+- `HEAP_RESERVE_MIB=32`: experimental 32 MiB reserve.
+
+The reserve is only one variable under investigation. Changing it is not assumed to fix the MiSide hang.
+
+## Repository contents
+
+- `patches/` — source modifications applied to upstream.
+- `scripts/build.sh` — local reproducible build entry point.
+- `.github/workflows/build-miside-sphaira.yml` — hosted build workflow.
+- `docs/investigation.md` — launch behavior and technical findings.
+
+## Upstream source
+
+- Project: https://github.com/NaGaa95/sphaira
+- Pinned revision: `1973f031e2881c8512efdaca2a81a37f4feac64a`
+- Build requirements and dependencies are maintained by upstream; the workflow follows its devkitPro/libnx/newlib build process.
+
+The upstream source is fetched at build time rather than duplicated in this repository. This keeps the experiment patch small and makes the exact source revision explicit. A build therefore requires network access to GitHub and the toolchain/dependency repositories.
+
+## Investigation status
+
+The initial HBL heap-reserve patch and build infrastructure are present. The workflow has not yet been run, so no compiled artifact or successful build is claimed.
